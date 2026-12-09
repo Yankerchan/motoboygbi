@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Motoboy Guanambi</title>
+<meta name="description" content="Chamados de entrega para motoboys e empresas de Guanambi, Bahia.">
+<meta name="theme-color" content="#E8590C">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Motoboy GBI">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#FFF7ED;color:#1f2937}
+header{background:#E8590C;color:#fff;padding:14px 16px;position:sticky;top:0;z-index:10}
+header h1{margin:0;font-size:20px}header p{margin:2px 0 0;font-size:13px;opacity:.9}
+main{max-width:640px;margin:0 auto;padding:16px 14px 90px}
+.card{background:#fff;border:1px solid #f0d9c5;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+h2{margin:0 0 8px;font-size:18px}h3{margin:0 0 6px;font-size:16px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:11px;border:1px solid #d1d5db;border-radius:10px;font-size:16px;background:#fff}
+button{width:100%;padding:13px;border:0;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;background:#E8590C;color:#fff;margin-top:10px}
+button.green{background:#0F5132}button.gray{background:#e5e7eb;color:#111827}button.small{width:auto;padding:8px 14px;font-size:14px;margin:4px 4px 0 0}
+button:disabled{opacity:.5}
+.fee{font-size:22px;font-weight:800;color:#0F5132}
+.badge{display:inline-block;padding:3px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#fef3c7;color:#92400e}
+.badge.ok{background:#dcfce7;color:#166534}.badge.done{background:#dbeafe;color:#1e40af}
+.muted{color:#6b7280;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.big{font-size:26px;font-weight:800}
+.toggle{font-size:18px;padding:16px}
+.install{background:#0F5132;color:#fff;border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:12px}
+.hidden{display:none!important}
+.err{color:#b91c1c;font-size:14px;margin-top:8px}.ok{color:#166534;font-size:14px;margin-top:8px}
+.stars button{width:auto;background:none;color:#d1d5db;font-size:30px;padding:0 2px}
+.stars button.on{color:#f59e0b}
+footer{max-width:640px;margin:0 auto;padding:0 14px 30px;color:#6b7280;font-size:12px;text-align:center}
+#map{height:320px;border-radius:12px;border:1px solid #f0d9c5;z-index:1}
+.map-pin{font-size:22px;text-align:center;line-height:1}
+#ringOverlay{position:fixed;inset:0;background:rgba(15,81,50,.96);color:#fff;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
+#ringOverlay h2{font-size:24px;margin:0 0 6px}
+#ringOverlay .fee{color:#fde68a}
+#ringOverlay button{max-width:320px}
+#ringOverlay button.red{background:#b91c1c}
+</style>
+</head>
+<body>
+<header><h1>🛵 Motoboy Guanambi</h1><p>Empresas chamam · motoboys entregam · Guanambi-BA</p></header>
+<main>
+<div id="installHint" class="install hidden">📲 <b>Instale o app no celular:</b> no Android (Chrome), toque no menu ⋮ e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>. No iPhone (Safari), toque em Compartilhar e em <b>Adicionar à Tela de Início</b>.</div>
+
+<section id="view-auth" class="card">
+  <h2>Entrar ou criar conta</h2>
+  <p class="muted">Escolha seu perfil. Cada pessoa cria a própria conta com nome, WhatsApp e PIN.</p>
+  <div class="row">
+    <button class="small gray" id="roleEmpresa" type="button">🏪 Empresa</button>
+    <button class="small gray" id="roleMotoboy" type="button">🛵 Motoboy</button>
+  </div>
+  <p>Perfil: <b id="roleLabel">— escolha acima —</b></p>
+  <label>Nome / nome da empresa</label><input id="fName" placeholder="Ex.: Pizzaria do Zé / Carlos Silva">
+  <label>WhatsApp com DDD</label><input id="fWhats" inputmode="tel" placeholder="Ex.: 77999998888">
+  <label>PIN (4 números, para entrar depois)</label><input id="fPin" inputmode="numeric" maxlength="6" placeholder="Ex.: 1234">
+  <div id="fieldsEmpresa" class="hidden">
+    <label>Ramo</label><select id="fBusiness"><option value="">Escolha…</option><option>Lanchonete</option><option>Pizzaria</option><option>Restaurante</option><option>Mercado / mercearia</option><option>Farmácia</option><option>Outro</option></select>
+    <label>Endereço da empresa</label><input id="fAddress" placeholder="Rua, número, bairro">
+  </div>
+  <div id="fieldsMotoboy" class="hidden">
+    <label>Placa da moto</label><input id="fPlate" placeholder="Ex.: ABC1D23">
+    <label>CNH (número)</label><input id="fCnh" inputmode="numeric" placeholder="Número da CNH">
+  </div>
+  <button id="btnRegister">Criar minha conta</button>
+  <button id="btnLogin" class="green">Já tenho conta — Entrar</button>
+  <p id="authMsg"></p>
+</section>
+
+<section id="view-app" class="hidden">
+  <div class="card"><div class="row" style="justify-content:space-between"><div><h2 id="meName"></h2><p class="muted" id="meInfo"></p></div><button class="small gray" id="btnLogout" type="button">Sair</button></div></div>
+
+  <div class="card"><h2>🗺️ Mapa — Guanambi</h2>
+    <p class="muted">Mapa do OpenStreetMap, igual ao Google Maps: arraste, dê zoom e toque no mapa para marcar retirada ou entrega. Os motoboys online aparecem no mapa.</p>
+    <div id="map"></div>
+    <div class="row"><button class="small gray" id="btnMyLoc" type="button">📍 Minha localização</button>
+    <button class="small gray" id="btnTapPickup" type="button">🏪 Marcar retirada no mapa</button>
+    <button class="small gray" id="btnTapDelivery" type="button">🏠 Marcar entrega no mapa</button></div>
+    <p class="muted" id="mapHint">Toque em “Marcar retirada” ou “Marcar entrega” e depois toque no mapa.</p>
+  </div>
+
+  <div id="ringOverlay" class="hidden">
+    <h2>📣 Novo chamado!</h2>
+    <p id="ringText"></p>
+    <p>Você recebe <span class="fee" id="ringFee"></span></p>
+    <p class="muted" style="color:#d1fae5" id="ringTimer"></p>
+    <button id="btnRingAccept" class="green">✅ Aceitar entrega</button>
+    <button id="btnRingDecline" class="red">❌ Recusar</button>
+  </div>
+
+  <!-- EMPRESA -->
+  <div id="panelEmpresa" class="hidden">
+    <div class="card"><h2>📣 Chamar motoboy</h2>
+      <p class="muted">O chamado toca primeiro para o motoboy online <b>mais próximo</b> da retirada. Se ele não responder em 30 segundos, passa para o próximo mais próximo.</p>
+      <label>Retirada (sua empresa / endereço)</label><input id="cPickup" placeholder="Ex.: Pizzaria do Zé — Av. Santos Dumont, 100">
+      <div class="row"><button class="small gray" id="btnGeoPickup" type="button">🔍 Buscar retirada no mapa</button><button class="small gray" id="btnTapPickup2" type="button">📍 Marcar no mapa</button></div>
+      <label>Endereço de entrega (cliente)</label><input id="cDelivery" placeholder="Rua, número, bairro, referência">
+      <div class="row"><button class="small gray" id="btnGeoDelivery" type="button">🔍 Buscar entrega no mapa</button><button class="small gray" id="btnTapDelivery2" type="button">📍 Marcar no mapa</button></div>
+      <input type="hidden" id="cPickupLat"><input type="hidden" id="cPickupLng"><input type="hidden" id="cDeliveryLat"><input type="hidden" id="cDeliveryLng">
+      <label>Taxa da entrega (R$)</label><input id="cFee" inputmode="decimal" placeholder="Ex.: 8">
+      <label>Valor do pedido (R$)</label><input id="cOrder" inputmode="decimal" placeholder="Ex.: 45,90">
+      <label><input type="checkbox" id="cCod" style="width:auto"> Cobrar na entrega (dinheiro / Pix do cliente)</label>
+      <button id="btnCall">Chamar motoboy</button><p id="callMsg"></p>
+    </div>
+    <div class="card"><h2>Meus chamados</h2><div id="companyCalls"></div></div>
+    <div class="card"><h2>Motoboys cadastrados</h2><div id="motoboyList"></div></div>
+  </div>
+
+  <!-- MOTOBOY -->
+  <div id="panelMotoboy" class="hidden">
+    <div class="card"><h2>Seu status</h2>
+      <button id="btnOnline" class="toggle green">🟢 Ficar online e receber chamados</button>
+      <p class="muted" id="onlineLabel">Você está offline. Ligue para receber chamados.</p>
+      <div class="row"><div><div class="muted">Ganho hoje</div><div class="big" id="earnToday">R$ 0,00</div></div>
+      <div><div class="muted">Últimos 7 dias</div><div class="big" id="earnWeek">R$ 0,00</div></div></div>
+    </div>
+    <div class="card"><h2>Chamados abertos perto de você</h2><div id="openCalls"></div></div>
+    <div class="card"><h2>Minhas entregas</h2><div id="myCalls"></div></div>
+  </div>
+</section>
+</main>
+<footer>Motoboy Guanambi — servidor próprio. As conversas e os chamados ficam guardados no servidor onde o app está hospedado.</footer>
+<script>
+let token = localStorage.getItem('mg_token') || '';
+let me = null;
+let role = '';
+const $ = (id) => document.getElementById(id);
+const BRL = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+const STATUS = { aguardando: 'Aguardando motoboy', aceito: 'Aceito — a caminho da retirada', retirado: 'Pedido retirado — a caminho do cliente', entregue: 'Entregue ✓' };
+const STATUS_CLASS = { aguardando: '', aceito: 'ok', retirado: 'ok', entregue: 'done' };
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { headers: { 'Content-Type': 'application/json', 'x-token': token }, ...opts });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Erro no servidor');
+  return d;
+}
+function setRole(r) {
+  role = r;
+  $('roleLabel').textContent = r === 'empresa' ? 'Empresa' : 'Motoboy';
+  $('fieldsEmpresa').classList.toggle('hidden', r !== 'empresa');
+  $('fieldsMotoboy').classList.toggle('hidden', r !== 'motoboy');
+}
+$('roleEmpresa').onclick = () => setRole('empresa');
+$('roleMotoboy').onclick = () => setRole('motoboy');
+
+$('btnRegister').onclick = async () => {
+  try {
+    if (!role) throw new Error('Escolha Empresa ou Motoboy acima.');
+    const body = { role, name: $('fName').value, whatsapp: $('fWhats').value, pin: $('fPin').value,
+      businessType: $('fBusiness').value, address: $('fAddress').value, plate: $('fPlate').value, cnh: $('fCnh').value };
+    const d = await api('/api/register', { method: 'POST', body: JSON.stringify(body) });
+    token = d.token; localStorage.setItem('mg_token', token); me = d.user; showApp();
+    $('authMsg').textContent = '';
+  } catch (e) { $('authMsg').className = 'err'; $('authMsg').textContent = e.message; }
+};
+$('btnLogin').onclick = async () => {
+  try {
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ whatsapp: $('fWhats').value, pin: $('fPin').value }) });
+    token = d.token; localStorage.setItem('mg_token', token); me = d.user; showApp();
+  } catch (e) { $('authMsg').className = 'err'; $('authMsg').textContent = e.message; }
+};
+$('btnLogout').onclick = () => { token = ''; me = null; localStorage.removeItem('mg_token'); $('view-app').classList.add('hidden'); $('view-auth').classList.remove('hidden'); };
+
+async function showApp() {
+  const d = await api('/api/me');
+  me = d.user;
+  $('view-auth').classList.add('hidden'); $('view-app').classList.remove('hidden');
+  $('meName').textContent = me.name;
+  $('meInfo').textContent = me.role === 'empresa'
+    ? `🏪 ${me.businessType || ''} · WhatsApp ${me.whatsapp}` + (me.address ? ` · ${me.address}` : '')
+    : `🛵 Placa ${me.plate} · WhatsApp ${me.whatsapp}`;
+  $('panelEmpresa').classList.toggle('hidden', me.role !== 'empresa');
+  $('panelMotoboy').classList.toggle('hidden', me.role !== 'motoboy');
+  connectWS(); initMap(); refresh();
+  if (me.role === 'motoboy') getMyLocation();
+}
+function callCard(c, actions) {
+  const el = document.createElement('div'); el.className = 'card';
+  el.innerHTML = `<span class="badge ${STATUS_CLASS[c.status] || ''}">${STATUS[c.status] || c.status}</span>
+    <h3>${c.companyName}</h3>
+    <p><b>Retirada:</b> ${c.pickup}<br><b>Entrega:</b> ${c.deliveryAddress}</p>
+    <p>Taxa: <span class="fee">${BRL(c.fee)}</span> · Pedido: ${BRL(c.orderValue)}${c.cod ? ' · <b>Cobrar na entrega</b>' : ''}</p>
+    ${c.status === 'aguardando' && c.dispatch ? `<p class="muted">${c.dispatch.mode === 'nearest' && c.dispatch.queue.length ? `🔔 Tocando para <b>${(c.dispatch.queue[c.dispatch.index] || {}).name || ''}</b> (${(c.dispatch.queue[c.dispatch.index] || {}).km ?? ''} km) — ${c.dispatch.index + 1}º mais próximo de ${c.dispatch.queue.length}. Sem resposta em 30 s, passa para o próximo.` : '📣 Chamado aberto para todos os motoboys online.'}</p>` : ''}
+    ${c.motoboyName ? `<p class="muted">Motoboy: ${c.motoboyName} · placa ${c.motoboyPlate} · 📞 <a href="https://wa.me/55${c.motoboyWhatsapp}">${c.motoboyWhatsapp}</a>${c.motoboyRating && c.motoboyRating.avg ? ` · ⭐ ${c.motoboyRating.avg} (${c.motoboyRating.count})` : ''}</p>` : ''}`;
+  (actions || []).forEach(a => {
+    const b = document.createElement('button'); b.className = 'small ' + (a.cls || 'green'); b.textContent = a.label;
+    b.onclick = async () => { try { await a.fn(); refresh(); } catch (e) { alert(e.message); } };
+    el.appendChild(b);
+  });
+  if (c.status === 'entregue' && me.role === 'empresa') {
+    const s = document.createElement('div'); s.className = 'stars';
+    s.innerHTML = '<p class="muted">Avalie o motoboy:</p>';
+    for (let i = 1; i <= 5; i++) {
+      const b = document.createElement('button'); b.textContent = '★'; b.type = 'button';
+      b.onclick = async () => { try { await api(`/api/calls/${c.id}/rate`, { method: 'POST', body: JSON.stringify({ stars: i }) }); alert('Obrigado pela avaliação!'); refresh(); } catch (e) { alert(e.message); } };
+      s.appendChild(b);
+    }
+    el.appendChild(s);
+  }
+  return el;
+}
+async function refresh() {
+  if (!me) return;
+  try {
+    if (me.role === 'empresa') {
+      const calls = await api('/api/calls');
+      const box = $('companyCalls'); box.innerHTML = calls.length ? '' : '<p class="muted">Nenhum chamado ainda. Crie o primeiro acima.</p>';
+      calls.forEach(c => box.appendChild(callCard(c)));
+      const list = await api('/api/motoboys');
+      const lb = $('motoboyList'); lb.innerHTML = list.length ? '' : '<p class="muted">Nenhum motoboy cadastrado ainda.</p>';
+      list.forEach(m => {
+        const p = document.createElement('p');
+        p.innerHTML = `<b>${m.name}</b> · placa ${m.plate} · ${m.online ? '🟢 online' : '⚪ offline'}${m.rating.avg ? ` · ⭐ ${m.rating.avg} (${m.rating.count})` : ''} · <a href="https://wa.me/55${m.whatsapp}">WhatsApp</a>`;
+        lb.appendChild(p);
+      });
+    } else {
+      const d = await api('/api/me');
+      $('onlineLabel').textContent = d.user.online ? 'Você está ONLINE e recebendo chamados. O GPS está ligado para a empresa te chamar sendo o mais próximo.' : 'Você está offline. Ligue para receber chamados.';
+      $('btnOnline').textContent = d.user.online ? '🔴 Ficar offline' : '🟢 Ficar online e receber chamados';
+      if (d.user.online) startGps(); else stopGps();
+      refreshMotoboyMarkers();
+      const earn = await api('/api/earnings');
+      $('earnToday').textContent = BRL(earn.today.total) + ` (${earn.today.count})`;
+      $('earnWeek').textContent = BRL(earn.week.total) + ` (${earn.week.count})`;
+      const calls = await api('/api/calls');
+      const open = calls.filter(c => c.status === 'aguardando');
+      const mine = calls.filter(c => c.motoboyId === me.id);
+      const ob = $('openCalls'); ob.innerHTML = open.length ? '' : '<p class="muted">Nenhum chamado aberto agora. Fique online e aguarde.</p>';
+      open.forEach(c => ob.appendChild(callCard(c, [{ label: '✅ Aceitar entrega', fn: () => api(`/api/calls/${c.id}/accept`, { method: 'POST', body: '{}' }) }])));
+      const mb = $('myCalls'); mb.innerHTML = mine.length ? '' : '<p class="muted">Você ainda não aceitou entregas.</p>';
+      mine.forEach(c => {
+        const acts = [];
+        if (c.status === 'aceito') acts.push({ label: '📦 Já retirei o pedido', fn: () => api(`/api/calls/${c.id}/pickup`, { method: 'POST', body: '{}' }) });
+        if (c.status === 'retirado') acts.push({ label: '✅ Entrega concluída', fn: () => api(`/api/calls/${c.id}/deliver`, { method: 'POST', body: '{}' }) });
+        mb.appendChild(callCard(c, acts));
+      });
+    }
+    updateMapMarkers(); refreshMotoboyMarkers();
+  } catch (e) { /* sessão expirada: volta ao login */ if (e.message.includes('autorizado')) { token = ''; localStorage.removeItem('mg_token'); $('view-app').classList.add('hidden'); $('view-auth').classList.remove('hidden'); } }
+}
+$('btnCall').onclick = async () => {
+  try {
+    const body = { pickup: $('cPickup').value, deliveryAddress: $('cDelivery').value, fee: Number(String($('cFee').value).replace(',', '.')), orderValue: Number(String($('cOrder').value || '0').replace(',', '.')), cod: $('cCod').checked,
+      pickupLat: $('cPickupLat').value || null, pickupLng: $('cPickupLng').value || null,
+      deliveryLat: $('cDeliveryLat').value || null, deliveryLng: $('cDeliveryLng').value || null };
+    await api('/api/calls', { method: 'POST', body: JSON.stringify(body) });
+    $('callMsg').className = 'ok'; $('callMsg').textContent = 'Chamado enviado! Os motoboys online vão receber.';
+    $('cDelivery').value = ''; $('cFee').value = ''; $('cOrder').value = '';
+    refresh();
+  } catch (e) { $('callMsg').className = 'err'; $('callMsg').textContent = e.message; }
+};
+$('btnOnline').onclick = async () => {
+  const d = await api('/api/me');
+  await api('/api/online', { method: 'POST', body: JSON.stringify({ online: !d.user.online }) });
+  refresh();
+};
+// --- Mapa (Leaflet + OpenStreetMap, grátis, sem chave) ---
+let map = null, markers = {}, routeLine = null, mapTapMode = null, myPos = null;
+const GUANAMBI = [-14.224, -42.782];
+function pinIcon(emoji) { return L.divIcon({ className: 'map-pin', html: emoji, iconSize: [28, 28], iconAnchor: [14, 14] }); }
+function initMap() {
+  if (map || typeof L === 'undefined') return;
+  map = L.map('map').setView(GUANAMBI, 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  map.on('click', async (e) => {
+    if (!mapTapMode) return;
+    const { lat, lng } = e.latlng;
+    try {
+      const d = await api(`/api/reverse?lat=${lat}&lng=${lng}`);
+      setPoint(mapTapMode, lat, lng, d.name || '');
+    } catch (err) { setPoint(mapTapMode, lat, lng, ''); }
+    mapTapMode = null; $('mapHint').textContent = 'Ponto marcado no mapa.';
+  });
+  if (myPos) map.setView([myPos.lat, myPos.lng], 14);
+}
+function setPoint(which, lat, lng, label) {
+  if (which === 'pickup') { $('cPickupLat').value = lat; $('cPickupLng').value = lng; if (label) $('cPickup').value = label; }
+  else { $('cDeliveryLat').value = lat; $('cDeliveryLng').value = lng; if (label) $('cDelivery').value = label; }
+  updateMapMarkers();
+}
+async function geocodeInto(which) {
+  const input = which === 'pickup' ? $('cPickup') : $('cDelivery');
+  const q = input.value.trim();
+  if (q.length < 3) { alert('Digite o endereço primeiro.'); return; }
+  try {
+    const res = await api('/api/geocode?q=' + encodeURIComponent(q));
+    if (!res.length) { alert('Endereço não encontrado no mapa. Tente tocar no mapa para marcar.'); return; }
+    setPoint(which, res[0].lat, res[0].lng, res[0].name);
+    map.setView([res[0].lat, res[0].lng], 16);
+  } catch (e) { alert(e.message); }
+}
+function setTapMode(which) {
+  mapTapMode = which;
+  $('mapHint').textContent = which === 'pickup'
+    ? 'Toque no mapa para marcar o ponto de RETIRADA.'
+    : 'Toque no mapa para marcar o ponto de ENTREGA.';
+}
+$('btnTapPickup').onclick = () => setTapMode('pickup');
+$('btnTapDelivery').onclick = () => setTapMode('delivery');
+$('btnTapPickup2') && ($('btnTapPickup2').onclick = () => setTapMode('pickup'));
+$('btnTapDelivery2') && ($('btnTapDelivery2').onclick = () => setTapMode('delivery'));
+$('btnGeoPickup').onclick = () => geocodeInto('pickup');
+$('btnGeoDelivery').onclick = () => geocodeInto('delivery');
+$('btnMyLoc').onclick = () => { if (myPos && map) map.setView([myPos.lat, myPos.lng], 16); else getMyLocation(); };
+function updateMapMarkers() {
+  if (!map) return;
+  const put = (key, lat, lng, emoji, popup) => {
+    if (lat == null || lng == null) return;
+    if (markers[key]) markers[key].setLatLng([lat, lng]);
+    else markers[key] = L.marker([lat, lng], { icon: pinIcon(emoji) }).addTo(map).bindPopup(popup || '');
+  };
+  if (myPos) put('me', myPos.lat, myPos.lng, '🛵', 'Você');
+  const pl = $('cPickupLat').value, pg = $('cPickupLng').value;
+  const dl = $('cDeliveryLat').value, dg = $('cDeliveryLng').value;
+  if (pl && pg) put('pickup', +pl, +pg, '🏪', 'Retirada');
+  if (dl && dg) put('delivery', +dl, +dg, '🏠', 'Entrega');
+  drawRoute(pl && pg ? [+pl, +pg] : null, dl && dg ? [+dl, +dg] : null);
+}
+async function drawRoute(from, to) {
+  if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+  if (!from || !to) return;
+  try {
+    // Rota pelas ruas (OSRM, grátis, sem chave); se falhar, linha reta.
+    const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`);
+    const d = await r.json();
+    const coords = d.routes && d.routes[0] ? d.routes[0].geometry.coordinates.map(c => [c[1], c[0]]) : [from, to];
+    routeLine = L.polyline(coords, { color: '#E8590C', weight: 4 }).addTo(map);
+  } catch (e) { routeLine = L.polyline([from, to], { color: '#E8590C', weight: 4 }).addTo(map); }
+}
+async function refreshMotoboyMarkers() {
+  if (!map || !me) return;
+  try {
+    const list = await api('/api/motoboys');
+    list.filter(m => m.online && m.lat != null && m.lng != null).forEach(m => {
+      const key = 'mb-' + m.id;
+      if (markers[key]) markers[key].setLatLng([m.lat, m.lng]);
+      else markers[key] = L.marker([m.lat, m.lng], { icon: pinIcon('🛵') }).addTo(map).bindPopup(`${m.name} · placa ${m.plate}`);
+    });
+  } catch (e) { /* ignora */ }
+}
+
+// --- GPS do motoboy (enquanto online) ---
+let watchId = null, lastLocSent = 0;
+function getMyLocation() {
+  if (!navigator.geolocation) { alert('Seu celular/navegador não tem GPS.'); return; }
+  navigator.geolocation.getCurrentPosition(p => {
+    myPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    if (map) map.setView([myPos.lat, myPos.lng], 15);
+    updateMapMarkers();
+  }, () => alert('Permita a localização para o mapa e o despacho do mais próximo funcionarem.'), { enableHighAccuracy: true });
+}
+function startGps() {
+  if (!navigator.geolocation || watchId != null) return;
+  watchId = navigator.geolocation.watchPosition(p => {
+    myPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+    updateMapMarkers();
+    // Envia a localização no máximo 1 vez a cada 5 s.
+    if (Date.now() - lastLocSent > 5000) {
+      lastLocSent = Date.now();
+      api('/api/location', { method: 'POST', body: JSON.stringify(myPos) }).catch(() => {});
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'location', ...myPos }));
+    }
+  }, () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+  getMyLocation();
+}
+function stopGps() { if (watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; } }
+
+// --- Toque do chamado (som + vibração) ---
+let ringAudio = null, ringTimer = null, ringingCallId = null;
+function startRing(call, distanceKm) {
+  ringingCallId = call.id;
+  $('ringText').innerHTML = `<b>${call.companyName}</b><br>Retirada: ${call.pickup}<br>Entrega: ${call.deliveryAddress}${distanceKm != null ? `<br>Você está a <b>${distanceKm} km</b> da retirada` : ''}`;
+  $('ringFee').textContent = BRL(call.fee);
+  $('ringOverlay').classList.remove('hidden');
+  if (navigator.vibrate) navigator.vibrate([600, 200, 600, 200, 600]);
+  try {
+    const ctx = ringAudio || (ringAudio = new (window.AudioContext || window.webkitAudioContext)());
+    let left = 30;
+    const tick = () => {
+      $('ringTimer').textContent = `Responda em ${left}s — senão o chamado passa para o próximo motoboy.`;
+      if (left <= 0 || $('ringOverlay').classList.contains('hidden')) return;
+      [0, 0.25, 0.5].forEach(off => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+        g.gain.setValueAtTime(0.15, ctx.currentTime + off);
+        o.start(ctx.currentTime + off); o.stop(ctx.currentTime + off + 0.2);
+      });
+      left -= 1;
+      ringTimer = setTimeout(tick, 1000);
+    };
+    tick();
+  } catch (e) { /* sem áudio, a vibração e a tela cobrem */ }
+}
+function stopRing() {
+  ringingCallId = null;
+  clearTimeout(ringTimer);
+  if (navigator.vibrate) navigator.vibrate(0);
+  $('ringOverlay').classList.add('hidden');
+}
+$('btnRingAccept').onclick = async () => {
+  if (!ringingCallId) return;
+  try { await api(`/api/calls/${ringingCallId}/accept`, { method: 'POST', body: '{}' }); stopRing(); refresh(); }
+  catch (e) { alert(e.message); }
+};
+$('btnRingDecline').onclick = async () => {
+  if (!ringingCallId) return;
+  try { await api(`/api/calls/${ringingCallId}/decline`, { method: 'POST', body: '{}' }); stopRing(); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+let ws = null;
+function connectWS() {
+  try {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', token }));
+    ws.onmessage = (ev) => {
+      const d = JSON.parse(ev.data);
+      if (d.type === 'call-offer') { startRing(d.call, d.distanceKm); refresh(); }
+      else if (d.type === 'call' || d.type === 'users') { refresh(); refreshMotoboyMarkers(); }
+    };
+    ws.onclose = () => setTimeout(connectWS, 5000);
+  } catch (e) { /* sem WebSocket, o refresh abaixo cobre */ }
+}
+setInterval(() => { if (me) refresh(); }, 8000);
+
+// PWA: registra o service worker e mostra a dica de instalação.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+if (!isStandalone) $('installHint').classList.remove('hidden');
+window.addEventListener('beforeinstallprompt', () => $('installHint').classList.remove('hidden'));
+
+if (token) showApp().catch(() => { token = ''; localStorage.removeItem('mg_token'); });
+</script>
+</body>
+</html>
