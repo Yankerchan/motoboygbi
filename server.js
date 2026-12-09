@@ -153,11 +153,13 @@ app.post('/api/register', (req, res) => {
   if (!name || !whatsapp || !pin) return res.status(400).json({ error: 'Informe nome, WhatsApp e PIN.' });
   const cleanWhats = String(whatsapp).replace(/\D/g, '');
   if (cleanWhats.length < 10) return res.status(400).json({ error: 'Informe um WhatsApp válido com DDD.' });
+  const cleanPin = String(pin).trim();
+  if (!/^\d{4,6}$/.test(cleanPin)) return res.status(400).json({ error: 'O PIN deve ter de 4 a 6 números.' });
   if (userByWhats(cleanWhats)) return res.status(409).json({ error: 'Esse WhatsApp já está cadastrado.' });
   if (role === 'empresa' && !businessType) return res.status(400).json({ error: 'Informe o ramo (lanchonete, pizzaria etc.).' });
   if (role === 'motoboy' && (!plate || !cnh)) return res.status(400).json({ error: 'Motoboy precisa informar placa e CNH.' });
   const user = {
-    id: uid(), role, name: String(name).trim(), whatsapp: cleanWhats, pin: String(pin),
+    id: uid(), role, name: String(name).trim(), whatsapp: cleanWhats, pin: cleanPin,
     businessType: businessType ? String(businessType).trim() : '',
     address: address ? String(address).trim() : '',
     plate: plate ? String(plate).trim().toUpperCase() : '',
@@ -171,8 +173,14 @@ app.post('/api/register', (req, res) => {
 
 app.post('/api/login', (req, res) => {
   const { whatsapp, pin } = req.body || {};
-  const user = userByWhats(String(whatsapp || ''));
-  if (!user || user.pin !== String(pin)) return res.status(401).json({ error: 'WhatsApp ou PIN incorretos.' });
+  // Mesma normalização do cadastro: só os dígitos do WhatsApp, PIN sem espaços.
+  const cleanWhats = String(whatsapp || '').replace(/\D/g, '');
+  if (cleanWhats.length < 10) return res.status(400).json({ error: 'Informe um WhatsApp válido com DDD.', code: 'invalid_whatsapp' });
+  const user = userByWhats(cleanWhats);
+  // Conta inexistente NESTE servidor: contas do protótipo do Muse não
+  // existem aqui, e o Render gratuito pode apagar o data.json ao reiniciar.
+  if (!user) return res.status(404).json({ error: 'Esse WhatsApp não está cadastrado neste servidor. Crie a conta primeiro.', code: 'not_found' });
+  if (user.pin !== String(pin || '').trim()) return res.status(401).json({ error: 'PIN incorreto para esse WhatsApp.', code: 'wrong_pin' });
   res.json({ token: user.token, user: cleanUser(user) });
 });
 
