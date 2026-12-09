@@ -58,6 +58,13 @@ Abra http://localhost:3000 no navegador.
 4. O motoboy vê o chamado, aceita, marca **Já retirei o pedido** e depois **Entrega concluída**.
 5. A empresa avalia o motoboy com estrelas ao final.
 
+## Login não entra?
+- **A conta tem que ser criada no link ao vivo** (por exemplo, `https://motoboygbi.onrender.com`). Contas criadas no protótipo do Muse **não** existem nesse servidor — crie a conta lá, com nome, WhatsApp e PIN.
+- **"Esse WhatsApp não está cadastrado neste servidor"**: a conta não existe nesse servidor. Toque em "Criar conta com esse WhatsApp", escolha Empresa ou Motoboy, complete o nome e o PIN e toque em "Criar minha conta".
+- **"PIN incorreto"**: confira os 4 a 6 números. Não há redefinição de PIN (por segurança, qualquer um poderia tomar a conta). Se o WhatsApp não é o seu, corrija o número.
+- **A conta sumiu depois de um tempo?** No Render gratuito, o arquivo `data.json` pode ser apagado quando o serviço reinicia ou dorme. Nesse caso, crie a conta de novo no link ao vivo — é a mesma tela de cadastro.
+- **Para entrar, não precisa escolher Empresa ou Motoboy** — só WhatsApp e PIN. A escolha do perfil só é preciso para criar a conta.
+
 ## Limitação importante
 Os dados (contas, chamados e avaliações) ficam salvos no arquivo `data.json`, dentro do servidor. No plano gratuito do Render, esse arquivo pode ser apagado quando o serviço reinicia. Para guardar tudo para sempre, o próximo passo é trocar o `data.json` por um banco de dados (por exemplo, o PostgreSQL gratuito do próprio Render).
 
