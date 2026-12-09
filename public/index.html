@@ -74,7 +74,13 @@ footer{max-width:640px;margin:0 auto;padding:0 14px 30px;color:#6b7280;font-size
   </div>
   <button id="btnRegister">Criar minha conta</button>
   <button id="btnLogin" class="green">Já tenho conta — Entrar</button>
+  <p class="muted">Para entrar, só precisa do WhatsApp e do PIN — não precisa escolher Empresa ou Motoboy (isso só é preciso para criar a conta).</p>
   <p id="authMsg"></p>
+  <div id="loginHelp" class="hidden">
+    <p id="loginHelpText" class="muted"></p>
+    <button id="btnCreateWithWhats" class="small green hidden" type="button">Criar conta com esse WhatsApp</button>
+    <button id="btnNotMyWhats" class="small gray hidden" type="button">Esse WhatsApp não é o meu — quero criar outra conta</button>
+  </div>
 </section>
 
 <section id="view-app" class="hidden">
@@ -142,9 +148,10 @@ const STATUS_CLASS = { aguardando: '', aceito: 'ok', retirado: 'ok', entregue: '
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { 'Content-Type': 'application/json', 'x-token': token }, ...opts });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Erro no servidor');
+  if (!r.ok) { const e = new Error(d.error || 'Erro no servidor'); e.code = d.code || ''; throw e; }
   return d;
 }
+function hideLoginHelp() { $('loginHelp').classList.add('hidden'); $('btnCreateWithWhats').classList.add('hidden'); $('btnNotMyWhats').classList.add('hidden'); $('loginHelpText').textContent = ''; }
 function setRole(r) {
   role = r;
   $('roleLabel').textContent = r === 'empresa' ? 'Empresa' : 'Motoboy';
@@ -155,9 +162,13 @@ $('roleEmpresa').onclick = () => setRole('empresa');
 $('roleMotoboy').onclick = () => setRole('motoboy');
 
 $('btnRegister').onclick = async () => {
+  hideLoginHelp();
   try {
     if (!role) throw new Error('Escolha Empresa ou Motoboy acima.');
-    const body = { role, name: $('fName').value, whatsapp: $('fWhats').value, pin: $('fPin').value,
+    const whats = $('fWhats').value.replace(/\D/g, '');
+    if (whats.length < 10) throw new Error('Informe um WhatsApp válido com DDD.');
+    if (!$('fPin').value.trim()) throw new Error('Informe um PIN de 4 a 6 números.');
+    const body = { role, name: $('fName').value, whatsapp: whats, pin: $('fPin').value.trim(),
       businessType: $('fBusiness').value, address: $('fAddress').value, plate: $('fPlate').value, cnh: $('fCnh').value };
     const d = await api('/api/register', { method: 'POST', body: JSON.stringify(body) });
     token = d.token; localStorage.setItem('mg_token', token); me = d.user; showApp();
@@ -165,10 +176,43 @@ $('btnRegister').onclick = async () => {
   } catch (e) { $('authMsg').className = 'err'; $('authMsg').textContent = e.message; }
 };
 $('btnLogin').onclick = async () => {
+  hideLoginHelp();
+  $('authMsg').className = ''; $('authMsg').textContent = '';
+  const whats = $('fWhats').value.replace(/\D/g, '');
+  const pin = $('fPin').value.trim();
+  // Validação antes de chamar a API: a tela não deve dizer "incorreto"
+  // por campo vazio. Entrar não exige escolher Empresa/Motoboy.
+  if (whats.length < 10) { $('authMsg').className = 'err'; $('authMsg').textContent = 'Informe um WhatsApp válido com DDD.'; return; }
+  if (!pin) { $('authMsg').className = 'err'; $('authMsg').textContent = 'Informe o PIN da sua conta.'; return; }
   try {
-    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ whatsapp: $('fWhats').value, pin: $('fPin').value }) });
+    const d = await api('/api/login', { method: 'POST', body: JSON.stringify({ whatsapp: whats, pin }) });
     token = d.token; localStorage.setItem('mg_token', token); me = d.user; showApp();
-  } catch (e) { $('authMsg').className = 'err'; $('authMsg').textContent = e.message; }
+  } catch (e) {
+    $('authMsg').className = 'err'; $('authMsg').textContent = e.message;
+    $('loginHelp').classList.remove('hidden');
+    if (e.code === 'not_found') {
+      // A conta não existe NESTE servidor: oferecer criar, com o WhatsApp já preenchido.
+      $('loginHelpText').textContent = 'Esse WhatsApp não tem conta neste servidor. Contas criadas no protótipo do Muse não valem aqui, e no Render gratuito os dados podem sumir se o servidor reiniciar. Toque abaixo para criar a conta com esse WhatsApp.';
+      $('btnCreateWithWhats').classList.remove('hidden');
+    } else if (e.code === 'wrong_pin') {
+      // Sem redefinição de PIN (qualquer um poderia tomar a conta). Só
+      // oferece criar outra conta depois de confirmar que o número não é dele.
+      $('loginHelpText').textContent = 'PIN incorreto para esse WhatsApp. Confira os 4 a 6 números. Não há redefinição de PIN por segurança: se esse WhatsApp é seu e você esqueceu o PIN, não dá para recuperar essa conta neste servidor. Se o número não é seu, toque abaixo para criar outra conta com o número certo.';
+      $('btnNotMyWhats').classList.remove('hidden');
+    }
+  }
+};
+$('btnCreateWithWhats').onclick = () => {
+  hideLoginHelp();
+  $('authMsg').className = 'ok';
+  $('authMsg').textContent = 'Agora escolha Empresa ou Motoboy acima, complete o nome e o PIN e toque em “Criar minha conta”. Seu WhatsApp já está preenchido.';
+  $('fName').focus();
+};
+$('btnNotMyWhats').onclick = () => {
+  hideLoginHelp();
+  $('fWhats').value = ''; $('fPin').value = '';
+  $('authMsg').className = ''; $('authMsg').textContent = 'Digite o WhatsApp certo e toque em “Já tenho conta — Entrar”, ou crie uma conta nova com ele.';
+  $('fWhats').focus();
 };
 $('btnLogout').onclick = () => { token = ''; me = null; localStorage.removeItem('mg_token'); $('view-app').classList.add('hidden'); $('view-auth').classList.remove('hidden'); };
 
